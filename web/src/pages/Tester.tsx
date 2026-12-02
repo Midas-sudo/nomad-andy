@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Play, XCircle } from "lucide-react";
 import { api, type NamedItem, type TestResult, type TokenInfo } from "../api";

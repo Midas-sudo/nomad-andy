@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, setCsrf, type Session } from "./api";
 import { Layout } from "./components/Layout";

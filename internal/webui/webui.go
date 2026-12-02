@@ -5,7 +5,6 @@ import (
 	"embed"
 	"io/fs"
 	"net/http"
-	"path"
 	"strings"
 )
 
@@ -19,25 +18,32 @@ func Handler() http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	fileServer := http.FileServer(http.FS(sub))
+	return handler(sub)
+}
+
+func handler(files fs.FS) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-		if p == "" {
-			p = "index.html"
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if !isFile(files, name) {
+			// Unknown path, directory or invalid name: let the SPA router handle it.
+			name = "index.html"
 		}
-		if _, err := fs.Stat(sub, p); err != nil {
-			// Unknown path: let the SPA router handle it.
-			r2 := r.Clone(r.Context())
-			r2.URL.Path = "/"
-			w.Header().Set("Cache-Control", "no-store")
-			fileServer.ServeHTTP(w, r2)
-			return
-		}
-		if strings.HasPrefix(p, "assets/") {
+		if strings.HasPrefix(name, "assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
 			w.Header().Set("Cache-Control", "no-store")
 		}
-		fileServer.ServeHTTP(w, r)
+		http.ServeFileFS(w, r, files, name)
 	})
+}
+
+// isFile reports whether name is a valid, unrooted fs path (no "..", "." or
+// empty elements) naming a regular file. Directories are never served, so
+// there are no listings.
+func isFile(files fs.FS, name string) bool {
+	if name == "" || !fs.ValidPath(name) || strings.Contains(name, `\`) {
+		return false
+	}
+	st, err := fs.Stat(files, name)
+	return err == nil && st.Mode().IsRegular()
 }

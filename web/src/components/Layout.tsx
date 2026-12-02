@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, FlaskConical, LogOut, ScrollText, ShieldCheck } from "lucide-react";
 import { api, type Meta, type Session } from "../api";

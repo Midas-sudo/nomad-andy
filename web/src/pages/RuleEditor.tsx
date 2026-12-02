@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Globe, KeyRound, ShieldCheck, Users } from "lucide-react";
 import { api, type JobInfo, type Meta, type NamedItem, type Rule, type RuleInput, type SubjectKind, type TokenInfo } from "../api";
