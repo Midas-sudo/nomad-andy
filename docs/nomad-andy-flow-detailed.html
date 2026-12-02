@@ -1,0 +1,309 @@
+<!doctype html><html><head><meta charset="utf-8"/><title>Nomad Andy - detailed request flow</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0; width: 1500px; padding: 44px 50px 60px;
+  background: #0f1115; color: #f3f4f6;
+  font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+h1 { margin: 0; font-size: 34px; letter-spacing: -0.01em; }
+h2 { margin: 0 0 6px; font-size: 22px; }
+.lede { color: #9ca3af; font-size: 15px; margin: 6px 0 0; }
+.section { margin-top: 46px; border-top: 1px solid #2a2f3a; padding-top: 26px; }
+.sec-sub { color: #9ca3af; font-size: 14px; margin: 0 0 14px; }
+.legend { display: flex; gap: 22px; color: #9ca3af; font-size: 13px; margin: 10px 0 0; align-items: center; flex-wrap: wrap; }
+.sw { display: inline-block; width: 26px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+svg { display: block; }
+.flow { margin-top: 10px; }
+.frow { display: grid; grid-template-columns: 1fr 470px; gap: 16px; align-items: stretch; }
+.fstep { display: grid; grid-template-columns: 44px 1fr; gap: 14px; background: #171a21; border: 1px solid #2a2f3a; border-radius: 10px; padding: 14px 16px; }
+.fnum { width: 36px; height: 36px; border-radius: 50%; background: #00ca8e; color: #0c0c0e; font-weight: 800; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+.fstep h3 { margin: 2px 0 4px; font-size: 16px; }
+.fstep p { margin: 0; color: #9ca3af; font-size: 13.5px; line-height: 1.5; }
+.fexits { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+.exit { border-radius: 8px; padding: 9px 12px; border: 1px solid #2a2f3a; background: #13161c; }
+.exit.deny { border-color: rgba(255,107,107,.55); background: rgba(192,0,5,.10); }
+.exit.allow { border-color: rgba(0,202,142,.55); background: rgba(0,202,142,.08); }
+.exit.none { border-style: dashed; }
+.etag { font-weight: 700; font-size: 13px; }
+.exit.deny .etag { color: #ff8a8a; }
+.exit.allow .etag { color: #5ddcb2; }
+.exit p { margin: 3px 0 0; color: #9ca3af; font-size: 12.5px; line-height: 1.4; }
+.fdown { color: #00ca8e; font-size: 20px; line-height: 20px; padding: 6px 0 6px 20px; }
+</style></head><body>
+<h1>Nomad Andy: detailed request flow</h1>
+<p class="lede">Step by step, from the caller to Nomad. Numbers match the order of calls in the proxy code.</p>
+<div class="section">
+<h2>1. Allowed write: submit a job</h2>
+<p class="sec-sub">A caller with an allow rule for team-web submits job web. The proxy checks the job in the request body, then relays with its own token.</p>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="728" viewBox="0 0 1400 728" font-family="Inter, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<defs>
+<marker id="a-req" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#cbd5e1"/></marker>
+<marker id="a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#00ca8e"/></marker>
+<marker id="a-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6b6b"/></marker>
+<marker id="a-audit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f59e0b"/></marker>
+</defs>
+<line x1="140.0" y1="66" x2="140.0" y2="714" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="25.0" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="140.0" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Caller</text>
+<text x="140.0" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">nomad CLI, SDK or CI</text>
+<line x1="513.3333333333333" y1="66" x2="513.3333333333333" y2="714" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="398.33333333333326" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="513.3333333333333" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Nomad Andy proxy</text>
+<text x="513.3333333333333" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">ANDY_PROXY_ADDR :14646</text>
+<line x1="886.6666666666666" y1="66" x2="886.6666666666666" y2="714" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="771.6666666666666" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="886.6666666666666" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Nomad cluster</text>
+<text x="886.6666666666666" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">NOMAD_ADDR</text>
+<line x1="1260.0" y1="66" x2="1260.0" y2="714" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="1145.0" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="1260.0" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Audit log</text>
+<text x="1260.0" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">andy.db, audit table</text>
+<line x1="144.0" y1="104" x2="509.33333333333326" y2="104" stroke="#cbd5e1" stroke-width="2" marker-end="url(#a-req)"/>
+<text x="326.66666666666663" y="95" text-anchor="middle" font-size="13" fill="#e5e7eb">1  POST /v1/jobs      X-Nomad-Token: caller token</text>
+<line x1="517.3333333333333" y1="170" x2="882.6666666666666" y2="170" stroke="#cbd5e1" stroke-width="2" marker-end="url(#a-req)"/>
+<text x="700.0" y="161" text-anchor="middle" font-size="13" fill="#e5e7eb">2  GET /v1/acl/token/self   (caller token)</text>
+<line x1="882.6666666666666" y1="236" x2="517.3333333333333" y2="236" stroke="#00ca8e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a-ok)"/>
+<text x="700.0" y="227" text-anchor="middle" font-size="13" fill="#00ca8e">3  token, policies, roles</text>
+<rect x="298.33333333333326" y="274.0" width="430" height="56" rx="8" fill="#0f1115"/>
+<rect x="298.33333333333326" y="274.0" width="430" height="56" rx="8" fill="#00ca8e" fill-opacity="0.12" stroke="#00ca8e" stroke-width="1.2"/>
+<text x="513.3333333333333" y="294.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">4  Classify: job register, namespace default,</text>
+<text x="513.3333333333333" y="311.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">job web, capability submit-job. Job ID read from body.</text>
+<rect x="298.33333333333326" y="340.0" width="430" height="56" rx="8" fill="#0f1115"/>
+<rect x="298.33333333333326" y="340.0" width="430" height="56" rx="8" fill="#00ca8e" fill-opacity="0.12" stroke="#00ca8e" stroke-width="1.2"/>
+<text x="513.3333333333333" y="360.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">5  Rules: deny first, then allow.</text>
+<text x="513.3333333333333" y="377.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">Match: allow team-web  web*  submit-job</text>
+<line x1="517.3333333333333" y1="434" x2="1256.0" y2="434" stroke="#f59e0b" stroke-width="2" stroke-dasharray="2 4" marker-end="url(#a-audit)"/>
+<text x="886.6666666666666" y="425" text-anchor="middle" font-size="13" fill="#f59e0b">6  audit: allow, rule id, policies</text>
+<line x1="517.3333333333333" y1="500" x2="882.6666666666666" y2="500" stroke="#cbd5e1" stroke-width="2" marker-end="url(#a-req)"/>
+<text x="700.0" y="491" text-anchor="middle" font-size="13" fill="#e5e7eb">7  POST /v1/jobs   X-Nomad-Token: NOMAD_PROXY_TOKEN</text>
+<line x1="882.6666666666666" y1="566" x2="517.3333333333333" y2="566" stroke="#00ca8e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a-ok)"/>
+<text x="700.0" y="557" text-anchor="middle" font-size="13" fill="#00ca8e">8  200  EvalID (relayed unchanged)</text>
+<line x1="509.33333333333326" y1="632" x2="144.0" y2="632" stroke="#00ca8e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a-ok)"/>
+<text x="326.66666666666663" y="623" text-anchor="middle" font-size="13" fill="#00ca8e">9  200  EvalID</text>
+</svg>
+<div class="legend"><span><span class="sw" style="border-color:#cbd5e1"></span>request</span><span><span class="sw" style="border-color:#00ca8e;border-top-style:dashed"></span>response, allowed</span><span><span class="sw" style="border-color:#ff6b6b;border-top-style:dashed"></span>response, refused</span><span><span class="sw" style="border-color:#f59e0b;border-top-style:dotted"></span>audit write</span><span><span class="sw" style="border-color:#00ca8e"></span>proxy decision (box)</span></div>
+</div>
+<div class="section">
+<h2>2. Refused: no rule covers the job</h2>
+<p class="sec-sub">A caller with read-only access to web* tries to stop job db. Default deny applies, so the request is never relayed to Nomad.</p>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="596" viewBox="0 0 1400 596" font-family="Inter, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<defs>
+<marker id="a-req" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#cbd5e1"/></marker>
+<marker id="a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#00ca8e"/></marker>
+<marker id="a-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6b6b"/></marker>
+<marker id="a-audit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f59e0b"/></marker>
+</defs>
+<line x1="140.0" y1="66" x2="140.0" y2="582" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="25.0" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="140.0" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Caller</text>
+<text x="140.0" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">nomad CLI, SDK or CI</text>
+<line x1="513.3333333333333" y1="66" x2="513.3333333333333" y2="582" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="398.33333333333326" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="513.3333333333333" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Nomad Andy proxy</text>
+<text x="513.3333333333333" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">ANDY_PROXY_ADDR :14646</text>
+<line x1="886.6666666666666" y1="66" x2="886.6666666666666" y2="582" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="771.6666666666666" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="886.6666666666666" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Nomad cluster</text>
+<text x="886.6666666666666" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">NOMAD_ADDR</text>
+<line x1="1260.0" y1="66" x2="1260.0" y2="582" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="1145.0" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="1260.0" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Audit log</text>
+<text x="1260.0" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">andy.db, audit table</text>
+<line x1="144.0" y1="104" x2="509.33333333333326" y2="104" stroke="#cbd5e1" stroke-width="2" marker-end="url(#a-req)"/>
+<text x="326.66666666666663" y="95" text-anchor="middle" font-size="13" fill="#e5e7eb">1  DELETE /v1/job/db      X-Nomad-Token: caller token</text>
+<line x1="517.3333333333333" y1="170" x2="882.6666666666666" y2="170" stroke="#cbd5e1" stroke-width="2" marker-end="url(#a-req)"/>
+<text x="700.0" y="161" text-anchor="middle" font-size="13" fill="#e5e7eb">2  GET /v1/acl/token/self   (caller token)</text>
+<line x1="882.6666666666666" y1="236" x2="517.3333333333333" y2="236" stroke="#00ca8e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a-ok)"/>
+<text x="700.0" y="227" text-anchor="middle" font-size="13" fill="#00ca8e">3  token, policies, roles</text>
+<rect x="298.33333333333326" y="274.0" width="430" height="56" rx="8" fill="#0f1115"/>
+<rect x="298.33333333333326" y="274.0" width="430" height="56" rx="8" fill="#ff6b6b" fill-opacity="0.12" stroke="#ff6b6b" stroke-width="1.2"/>
+<text x="513.3333333333333" y="294.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">4  Classify: job db, capability submit-job (stop).</text>
+<text x="513.3333333333333" y="311.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">Rules: no allow rule covers db. Default deny.</text>
+<line x1="517.3333333333333" y1="368" x2="1256.0" y2="368" stroke="#f59e0b" stroke-width="2" stroke-dasharray="2 4" marker-end="url(#a-audit)"/>
+<text x="886.6666666666666" y="359" text-anchor="middle" font-size="13" fill="#f59e0b">5  audit: deny, reason no matching rule</text>
+<line x1="509.33333333333326" y1="434" x2="144.0" y2="434" stroke="#ff6b6b" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a-deny)"/>
+<text x="326.66666666666663" y="425" text-anchor="middle" font-size="13" fill="#ff6b6b">6  403  Permission denied</text>
+<rect x="671.6666666666666" y="472.0" width="430" height="56" rx="8" fill="#0f1115"/>
+<rect x="671.6666666666666" y="472.0" width="430" height="56" rx="8" fill="#f59e0b" fill-opacity="0.12" stroke="#f59e0b" stroke-width="1.2"/>
+<text x="886.6666666666666" y="492.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">The request is never relayed to Nomad.</text>
+<text x="886.6666666666666" y="509.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">The proxy token is not used. Only the token check reached Nomad.</text>
+</svg>
+</div>
+<div class="section">
+<h2>3. Allowed read: list jobs, filtered</h2>
+<p class="sec-sub">The list is fetched with the proxy token, then only jobs the caller may see are returned.</p>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="728" viewBox="0 0 1400 728" font-family="Inter, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<defs>
+<marker id="a-req" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#cbd5e1"/></marker>
+<marker id="a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#00ca8e"/></marker>
+<marker id="a-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6b6b"/></marker>
+<marker id="a-audit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f59e0b"/></marker>
+</defs>
+<line x1="140.0" y1="66" x2="140.0" y2="714" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="25.0" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="140.0" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Caller</text>
+<text x="140.0" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">nomad CLI, SDK or CI</text>
+<line x1="513.3333333333333" y1="66" x2="513.3333333333333" y2="714" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="398.33333333333326" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="513.3333333333333" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Nomad Andy proxy</text>
+<text x="513.3333333333333" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">ANDY_PROXY_ADDR :14646</text>
+<line x1="886.6666666666666" y1="66" x2="886.6666666666666" y2="714" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="771.6666666666666" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="886.6666666666666" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Nomad cluster</text>
+<text x="886.6666666666666" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">NOMAD_ADDR</text>
+<line x1="1260.0" y1="66" x2="1260.0" y2="714" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="1145.0" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="1260.0" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Audit log</text>
+<text x="1260.0" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">andy.db, audit table</text>
+<line x1="144.0" y1="104" x2="509.33333333333326" y2="104" stroke="#cbd5e1" stroke-width="2" marker-end="url(#a-req)"/>
+<text x="326.66666666666663" y="95" text-anchor="middle" font-size="13" fill="#e5e7eb">1  GET /v1/jobs      X-Nomad-Token: caller token</text>
+<line x1="517.3333333333333" y1="170" x2="882.6666666666666" y2="170" stroke="#cbd5e1" stroke-width="2" marker-end="url(#a-req)"/>
+<text x="700.0" y="161" text-anchor="middle" font-size="13" fill="#e5e7eb">2  GET /v1/acl/token/self   (cache hit skips this)</text>
+<line x1="882.6666666666666" y1="236" x2="517.3333333333333" y2="236" stroke="#00ca8e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a-ok)"/>
+<text x="700.0" y="227" text-anchor="middle" font-size="13" fill="#00ca8e">3  token, policies, roles</text>
+<rect x="298.33333333333326" y="274.0" width="430" height="56" rx="8" fill="#0f1115"/>
+<rect x="298.33333333333326" y="274.0" width="430" height="56" rx="8" fill="#00ca8e" fill-opacity="0.12" stroke="#00ca8e" stroke-width="1.2"/>
+<text x="513.3333333333333" y="294.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">4  Classify: job list, capability list-jobs.</text>
+<text x="513.3333333333333" y="311.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">List endpoints are allowed, then filtered.</text>
+<line x1="517.3333333333333" y1="368" x2="1256.0" y2="368" stroke="#f59e0b" stroke-width="2" stroke-dasharray="2 4" marker-end="url(#a-audit)"/>
+<text x="886.6666666666666" y="359" text-anchor="middle" font-size="13" fill="#f59e0b">5  audit: allow, response will be filtered</text>
+<line x1="517.3333333333333" y1="434" x2="882.6666666666666" y2="434" stroke="#cbd5e1" stroke-width="2" marker-end="url(#a-req)"/>
+<text x="700.0" y="425" text-anchor="middle" font-size="13" fill="#e5e7eb">6  GET /v1/jobs   X-Nomad-Token: NOMAD_PROXY_TOKEN</text>
+<line x1="882.6666666666666" y1="500" x2="517.3333333333333" y2="500" stroke="#00ca8e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a-ok)"/>
+<text x="700.0" y="491" text-anchor="middle" font-size="13" fill="#00ca8e">7  200  web, web-worker, db, billing</text>
+<rect x="298.33333333333326" y="538.0" width="430" height="56" rx="8" fill="#0f1115"/>
+<rect x="298.33333333333326" y="538.0" width="430" height="56" rx="8" fill="#00ca8e" fill-opacity="0.12" stroke="#00ca8e" stroke-width="1.2"/>
+<text x="513.3333333333333" y="558.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">8  Filter each job against the rules.</text>
+<text x="513.3333333333333" y="575.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">web and web-worker match web*. db and billing are removed.</text>
+<line x1="509.33333333333326" y1="632" x2="144.0" y2="632" stroke="#00ca8e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a-ok)"/>
+<text x="326.66666666666663" y="623" text-anchor="middle" font-size="13" fill="#00ca8e">9  200  web, web-worker</text>
+</svg>
+</div>
+<div class="section">
+<h2>4. Admin sign-in and rule change</h2>
+<p class="sec-sub">The admin UI on its own port. Sign-in needs a token holding the admin policy. After that, rule changes go live on the next request.</p>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="794" viewBox="0 0 1400 794" font-family="Inter, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<defs>
+<marker id="a-req" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#cbd5e1"/></marker>
+<marker id="a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#00ca8e"/></marker>
+<marker id="a-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6b6b"/></marker>
+<marker id="a-audit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f59e0b"/></marker>
+</defs>
+<line x1="140.0" y1="66" x2="140.0" y2="780" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="25.0" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="140.0" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Admin browser</text>
+<text x="140.0" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">Nomad Andy web UI</text>
+<line x1="513.3333333333333" y1="66" x2="513.3333333333333" y2="780" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="398.33333333333326" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="513.3333333333333" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Nomad Andy admin</text>
+<text x="513.3333333333333" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">ANDY_ADMIN_ADDR :8080</text>
+<line x1="886.6666666666666" y1="66" x2="886.6666666666666" y2="780" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="771.6666666666666" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="886.6666666666666" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Nomad cluster</text>
+<text x="886.6666666666666" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">NOMAD_ADDR</text>
+<line x1="1260.0" y1="66" x2="1260.0" y2="780" stroke="#2a2f3a" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="1145.0" y="4" width="230" height="58" rx="10" fill="#171a21" stroke="#00ca8e" stroke-width="1.5"/>
+<text x="1260.0" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#f3f4f6">Audit log</text>
+<text x="1260.0" y="48" text-anchor="middle" font-size="12" fill="#9ca3af">andy.db, audit table</text>
+<line x1="144.0" y1="104" x2="509.33333333333326" y2="104" stroke="#cbd5e1" stroke-width="2" marker-end="url(#a-req)"/>
+<text x="326.66666666666663" y="95" text-anchor="middle" font-size="13" fill="#e5e7eb">1  POST /api/login      {token: admin token}</text>
+<line x1="517.3333333333333" y1="170" x2="882.6666666666666" y2="170" stroke="#cbd5e1" stroke-width="2" marker-end="url(#a-req)"/>
+<text x="700.0" y="161" text-anchor="middle" font-size="13" fill="#e5e7eb">2  GET /v1/acl/token/self   (admin token)</text>
+<line x1="882.6666666666666" y1="236" x2="517.3333333333333" y2="236" stroke="#00ca8e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a-ok)"/>
+<text x="700.0" y="227" text-anchor="middle" font-size="13" fill="#00ca8e">3  token, policies, roles</text>
+<rect x="298.33333333333326" y="274.0" width="430" height="56" rx="8" fill="#0f1115"/>
+<rect x="298.33333333333326" y="274.0" width="430" height="56" rx="8" fill="#00ca8e" fill-opacity="0.12" stroke="#00ca8e" stroke-width="1.2"/>
+<text x="513.3333333333333" y="294.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">4  Gate: policy-team-admin (ANDY_ADMIN_POLICY)</text>
+<text x="513.3333333333333" y="311.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">present, directly or through a role?</text>
+<line x1="517.3333333333333" y1="368" x2="1256.0" y2="368" stroke="#f59e0b" stroke-width="2" stroke-dasharray="2 4" marker-end="url(#a-audit)"/>
+<text x="886.6666666666666" y="359" text-anchor="middle" font-size="13" fill="#f59e0b">5  audit: admin sign-in allowed</text>
+<line x1="509.33333333333326" y1="434" x2="144.0" y2="434" stroke="#00ca8e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a-ok)"/>
+<text x="326.66666666666663" y="425" text-anchor="middle" font-size="13" fill="#00ca8e">6  200  Set-Cookie andy_session (HttpOnly, SameSite=Strict)</text>
+<line x1="144.0" y1="500" x2="509.33333333333326" y2="500" stroke="#cbd5e1" stroke-width="2" marker-end="url(#a-req)"/>
+<text x="326.66666666666663" y="491" text-anchor="middle" font-size="13" fill="#e5e7eb">7  PUT /api/rules/42      cookie + X-CSRF-Token</text>
+<rect x="298.33333333333326" y="538.0" width="430" height="56" rx="8" fill="#0f1115"/>
+<rect x="298.33333333333326" y="538.0" width="430" height="56" rx="8" fill="#00ca8e" fill-opacity="0.12" stroke="#00ca8e" stroke-width="1.2"/>
+<text x="513.3333333333333" y="558.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">8  Session revalidated against Nomad every minute.</text>
+<text x="513.3333333333333" y="575.0" text-anchor="middle" font-size="12.5" fill="#e5e7eb">Writes need the CSRF token and a matching Origin.</text>
+<line x1="517.3333333333333" y1="632" x2="1256.0" y2="632" stroke="#f59e0b" stroke-width="2" stroke-dasharray="2 4" marker-end="url(#a-audit)"/>
+<text x="886.6666666666666" y="623" text-anchor="middle" font-size="13" fill="#f59e0b">9  audit: rule changed</text>
+<line x1="509.33333333333326" y1="698" x2="144.0" y2="698" stroke="#00ca8e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a-ok)"/>
+<text x="326.66666666666663" y="689" text-anchor="middle" font-size="13" fill="#00ca8e">10  200  rule saved, live on the next proxy request</text>
+</svg>
+</div>
+<div class="section">
+<h2>5. Decision flow for every proxy request</h2>
+<p class="sec-sub">The checks run in this order. The first failing check sets the response, and that refusal is always audited.</p>
+<div class="flow">
+<div class="frow">
+<div class="fstep">
+<div class="fnum">1</div>
+<div><h3>Read the caller&#x27;s token</h3><p>From X-Nomad-Token, or Authorization: Bearer. No token means no anonymous access.</p></div>
+</div>
+<div class="fexits">
+<div class="exit deny"><div class="etag">403  ACL token required</div><p>No token supplied.</p></div>
+</div></div>
+<div class="fdown">&#8595;</div>
+<div class="frow">
+<div class="fstep">
+<div class="fnum">2</div>
+<div><h3>Validate the token with Nomad</h3><p>GET /v1/acl/token/self with the caller&#x27;s token. Roles expand to policies. Result is cached for ANDY_TOKEN_CACHE_TTL (15s).</p></div>
+</div>
+<div class="fexits">
+<div class="exit deny"><div class="etag">403  ACL token not found</div><p>Nomad rejects the token.</p></div>
+<div class="exit deny"><div class="etag">502  could not validate</div><p>Nomad unreachable or returns an unexpected error.</p></div>
+</div></div>
+<div class="fdown">&#8595;</div>
+<div class="frow">
+<div class="fstep">
+<div class="fnum">3</div>
+<div><h3>Classify method and path</h3><p>Maps the call to a kind, a namespace, a job or resource ID, and a capability such as read-logs or alloc-exec.</p></div>
+</div>
+<div class="fexits">
+<div class="exit allow"><div class="etag">Token self</div><p>Allowed. Answered with the caller&#x27;s own token.</p></div>
+<div class="exit allow"><div class="etag">Agent self</div><p>Allowed. Answered locally with Region, Datacenter and Version only.</p></div>
+<div class="exit deny"><div class="etag">403  unsupported endpoint</div><p>Anything not in the coverage matrix is refused by default.</p></div>
+</div></div>
+<div class="fdown">&#8595;</div>
+<div class="frow">
+<div class="fstep">
+<div class="fnum">4</div>
+<div><h3>Find the job the request is about</h3><p>Job register and plan: job ID read from the request body (400 if missing). Allocation, evaluation and deployment IDs: owning job looked up (cached).</p></div>
+</div>
+<div class="fexits">
+<div class="exit deny"><div class="etag">400  body has no job ID</div><p>Register or plan with no job ID.</p></div>
+<div class="exit deny"><div class="etag">404  resource not found</div><p>Allocation, evaluation or deployment ID does not exist.</p></div>
+<div class="exit deny"><div class="etag">502  could not resolve</div><p>Lookup to Nomad failed.</p></div>
+</div></div>
+<div class="fdown">&#8595;</div>
+<div class="frow">
+<div class="fstep">
+<div class="fnum">5</div>
+<div><h3>Evaluate the rules</h3><p>Namespace, job ID, parent job (dispatch and periodic children inherit their parent&#x27;s rules) and capability. Deny rules are checked first and always win. Then allow rules. Nothing matched means denied.</p></div>
+</div>
+<div class="fexits">
+<div class="exit deny"><div class="etag">403  matching deny rule</div><p>Deny always wins over an allow.</p></div>
+<div class="exit deny"><div class="etag">403  no matching allow rule</div><p>Default deny.</p></div>
+</div></div>
+<div class="fdown">&#8595;</div>
+<div class="frow">
+<div class="fstep">
+<div class="fnum">6</div>
+<div><h3>Audit the decision</h3><p>Every allow and every deny is written to the audit log with the accessor, policies, namespace, job, capability, rule id and reason.</p></div>
+</div>
+<div class="fexits">
+<div class="exit none"><p>Always runs, before the response goes out.</p></div>
+</div></div>
+<div class="fdown">&#8595;</div>
+<div class="frow">
+<div class="fstep">
+<div class="fnum">7</div>
+<div><h3>Relay with the proxy token</h3><p>The caller&#x27;s token is replaced with NOMAD_PROXY_TOKEN. Job, allocation, evaluation and deployment lists are filtered to what the caller may see. The event stream is filtered frame by frame. Log streams and exec websockets pass through unbuffered.</p></div>
+</div>
+<div class="fexits">
+<div class="exit allow"><div class="etag">200  to the caller</div><p>Response as Nomad sends it, or filtered.</p></div>
+</div></div>
+</div>
+</div>
+</body></html>

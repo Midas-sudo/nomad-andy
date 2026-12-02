@@ -1,0 +1,189 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Nomad Andy - request flow</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; width: 1600px; padding: 44px 56px 40px;
+    background: #0f1115; color: #f3f4f6;
+    font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  h1 { margin: 0; font-size: 34px; letter-spacing: -0.01em; }
+  .sub { color: #9ca3af; font-size: 16px; margin: 6px 0 28px; }
+  .band { display: grid; grid-template-columns: 300px 90px 1fr 90px 300px; align-items: stretch; gap: 0; }
+  .lane-title { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #00ca8e; margin-bottom: 10px; }
+  .card {
+    background: #171a21; border: 1px solid #2a2f3a; border-radius: 10px; padding: 16px 18px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; color: #9ca3af; font-size: 13px; line-height: 1.45; }
+  .card code { color: #5ddcb2; font-size: 12px; }
+  .proxy { border-color: #00ca8e; box-shadow: 0 0 0 1px rgba(0,202,142,.25) inset; }
+  .arrow { display: flex; align-items: center; justify-content: center; color: #00ca8e; font-size: 34px; margin-top: 60px; }
+  .stack { display: flex; flex-direction: column; gap: 0; }
+  .down { text-align: center; color: #00ca8e; font-size: 22px; line-height: 22px; padding: 4px 0; }
+  .step { display: grid; grid-template-columns: 46px 1fr; gap: 12px; align-items: start; }
+  .num {
+    width: 40px; height: 40px; border-radius: 50%; background: #00ca8e; color: #0c0c0e;
+    font-weight: 800; font-size: 18px; display: flex; align-items: center; justify-content: center;
+  }
+  .deny { border-color: #c00005; }
+  .deny .tag { color: #ff6b6b; }
+  .allow .tag { color: #5ddcb2; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tag { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .nomad { border-color: #5ddcb2; }
+  .admin-wrap { margin-top: 44px; border-top: 1px dashed #2a2f3a; padding-top: 28px; }
+  .admin-row { display: grid; grid-template-columns: 300px 90px 1fr 90px 300px; align-items: stretch; }
+  .legend { margin-top: 26px; display: flex; gap: 26px; color: #9ca3af; font-size: 13px; align-items: center; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .mid-admin { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .pill { display: inline-block; background: #f59e0b; color: #0c0c0e; font-weight: 700; font-size: 11px; border-radius: 999px; padding: 2px 9px; letter-spacing: .06em; }
+</style>
+</head>
+<body>
+
+<h1>Nomad Andy: how a request flows</h1>
+<div class="sub">Job-level ACL proxy in front of Nomad. Clients keep using the normal Nomad API, the proxy decides per job, then relays with a privileged token.</div>
+
+<!-- MAIN FLOW -->
+<div class="band">
+
+  <!-- Clients -->
+  <div>
+    <div class="lane-title">1. Clients</div>
+    <div class="stack" style="gap:14px">
+      <div class="card">
+        <h3>nomad CLI / SDK / CI</h3>
+        <p>Points <code>NOMAD_ADDR</code> at the proxy and sends the caller's own token.</p>
+      </div>
+      <div class="card">
+        <h3>Token</h3>
+        <p><code>X-Nomad-Token</code> or <code>Authorization: Bearer</code>. Never the proxy token.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow">&#8594;</div>
+
+  <!-- Proxy pipeline -->
+  <div>
+    <div class="lane-title">2. Nomad Andy proxy (ANDY_PROXY_ADDR, :14646)</div>
+    <div class="card proxy stack" style="gap:0; padding:18px">
+      <div class="step">
+        <div class="num">1</div>
+        <div>
+          <h3>Resolve the token</h3>
+          <p>Calls <code>GET /v1/acl/token/self</code> with the caller's token, expands roles into policies. Cached for <code>ANDY_TOKEN_CACHE_TTL</code>. Unknown tokens are refused.</p>
+        </div>
+      </div>
+      <div class="down">&#8595;</div>
+      <div class="step">
+        <div class="num">2</div>
+        <div>
+          <h3>Classify the request</h3>
+          <p>Method, path and query give the namespace, job ID and capability needed (for example <code>read-logs</code>, <code>submit-job</code>). Register and plan read the job ID from the body. Allocation, evaluation and deployment IDs are resolved to their job.</p>
+        </div>
+      </div>
+      <div class="down">&#8595;</div>
+      <div class="step">
+        <div class="num">3</div>
+        <div>
+          <h3>Evaluate the rules</h3>
+          <p>A matching <b>deny</b> always wins. Otherwise any matching <b>allow</b> grants. No match means denied (default deny). Dispatch and periodic children match their parent job.</p>
+        </div>
+      </div>
+      <div class="down">&#8595;</div>
+      <div class="split">
+        <div class="card deny" style="padding:12px 14px">
+          <div class="tag">Denied</div>
+          <p style="margin-top:6px">Returns 403 in Nomad's error format. Logged in the audit trail.</p>
+        </div>
+        <div class="card allow" style="padding:12px 14px">
+          <div class="tag">Allowed</div>
+          <p style="margin-top:6px">Relayed with <code>NOMAD_PROXY_TOKEN</code>. Lists, the event stream and namespaces are filtered to what the caller may see.</p>
+        </div>
+      </div>
+      <div class="down" style="margin-top:6px">&#8595;</div>
+      <div class="step">
+        <div class="num" style="background:#5ddcb2">4</div>
+        <div>
+          <h3>Relay to Nomad</h3>
+          <p>Streaming, logs, exec (websocket) and the event stream pass through unbuffered. Every decision is written to the audit log.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow">&#8594;</div>
+
+  <!-- Nomad -->
+  <div>
+    <div class="lane-title">3. Real Nomad (NOMAD_ADDR)</div>
+    <div class="card nomad stack" style="gap:14px">
+      <h3 style="margin:0">Nomad cluster</h3>
+      <p>Only the proxy talks to it, using <code>NOMAD_PROXY_TOKEN</code> (management token recommended). Clients never see this token.</p>
+      <div style="margin-top:8px">
+        <span class="pill">ACL enforced by the proxy</span>
+      </div>
+      <p style="margin-top:10px">Nomad itself only scopes ACLs by namespace. Job-level control lives in Nomad Andy's rules.</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- ADMIN FLOW -->
+<div class="admin-wrap">
+  <div class="admin-row">
+    <div>
+      <div class="lane-title">A. Admin browser</div>
+      <div class="card stack" style="gap:10px">
+        <h3 style="margin:0">Signs in with a Nomad token</h3>
+        <p>Pasted once. The token stays on the server; the browser gets a signed, HttpOnly session cookie.</p>
+      </div>
+    </div>
+
+    <div class="arrow" style="margin-top:70px">&#8594;</div>
+
+    <div>
+      <div class="lane-title">B. Nomad Andy admin (ANDY_ADMIN_ADDR, :8080)</div>
+      <div class="card proxy" style="padding:16px 18px">
+        <div class="step" style="grid-template-columns:40px 1fr">
+          <div class="num" style="width:34px;height:34px;font-size:15px">&#10003;</div>
+          <div>
+            <h3 style="margin-bottom:4px">Admin gate</h3>
+            <p>The token must hold the policy named in <code>ANDY_ADMIN_POLICY</code> (default <code>policy-team-admin</code>), directly or through a role. Sessions are revalidated against Nomad every minute. Writes need a CSRF token.</p>
+          </div>
+        </div>
+        <div class="mid-admin">
+          <div class="card" style="padding:12px"><h3 style="font-size:14px">Rules</h3><p>Visual editor: who, which jobs, which capabilities</p></div>
+          <div class="card" style="padding:12px"><h3 style="font-size:14px">Access tester</h3><p>Dry-run a request, see the decision and rule</p></div>
+          <div class="card" style="padding:12px"><h3 style="font-size:14px">Audit and health</h3><p>Every decision, Nomad connectivity, cache stats</p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow" style="margin-top:70px">&#8594;</div>
+
+    <div>
+      <div class="lane-title">C. Storage (ANDY_DATA_DIR)</div>
+      <div class="card stack" style="gap:10px">
+        <h3 style="margin:0">SQLite: andy.db</h3>
+        <p><b>rules</b>: subject, namespace, job glob, capabilities, effect, enabled flag.</p>
+        <p><b>audit</b>: time, caller, policies, request, job, decision, rule, reason. Pruned to <code>ANDY_AUDIT_RETAIN</code>.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <span><span class="dot" style="background:#00ca8e"></span>Happy path</span>
+  <span><span class="dot" style="background:#c00005"></span>Refused</span>
+  <span><span class="dot" style="background:#2a2f3a;border:1px solid #5a6172"></span>Admin path (separate port)</span>
+  <span style="margin-left:auto">The rules the admin edits are the same ones the proxy enforces on the next request.</span>
+</div>
+
+</body>
+</html>

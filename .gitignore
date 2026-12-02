@@ -1,0 +1,10 @@
+.env
+.env-pre
+data/
+bin/
+node_modules/
+web/node_modules/
+internal/webui/dist/*
+!internal/webui/dist/.gitkeep
+!internal/webui/dist/index.html
+*.db
